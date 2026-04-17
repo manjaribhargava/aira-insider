@@ -37,10 +37,14 @@ export default function Enrollment() {
       return
     }
     setLoading(true)
-    await new Promise(r => setTimeout(r, 800))
-    submitEnrollment(form)
-    setLoading(false)
-    setSubmitted(true)
+    try {
+      await submitEnrollment(form)
+      setSubmitted(true)
+    } catch {
+      // error toast already surfaced by AppContext
+    } finally {
+      setLoading(false)
+    }
   }
 
   const handleChange = (field, value) => {

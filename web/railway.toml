@@ -1,0 +1,8 @@
+[build]
+builder = "NIXPACKS"
+buildCommand = "npm ci && npm run build"
+
+[deploy]
+# `-s` (single-page mode) is critical so client-side routes like /admin don't 404
+startCommand = "npx serve -s dist -l $PORT"
+restartPolicyType = "ON_FAILURE"

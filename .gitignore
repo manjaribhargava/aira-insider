@@ -1,8 +1,27 @@
+# Frontend
 node_modules/
-.env
-.claude/
 dist/
+.vite/
+
+# Backend
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
 .vscode/
+.idea/
 .DS_Store
 .cursor/
 .cursorrules
+
+# Claude
+.claude/
