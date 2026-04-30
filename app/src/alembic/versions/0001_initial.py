@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 revision: str = "0001"
@@ -18,19 +19,33 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Enum types — create once, reference by name in columns below
-    member_role = sa.Enum("admin", "member", name="member_role")
-    jewel_type = sa.Enum("amethyst", "sapphire", "emerald", "topaz", "ruby", name="jewel_type")
-    rarity_type = sa.Enum("common", "uncommon", "rare", "epic", "legendary", name="rarity_type")
-    pillar_type = sa.Enum("actions", "feedback", "streak", name="pillar_type")
-    enroll_status = sa.Enum("pending", "approved", "rejected", name="enroll_status")
-
-    bind = op.get_bind()
-    member_role.create(bind, checkfirst=True)
-    jewel_type.create(bind, checkfirst=True)
-    rarity_type.create(bind, checkfirst=True)
-    pillar_type.create(bind, checkfirst=True)
-    enroll_status.create(bind, checkfirst=True)
+    # Create enum types idempotently with DO blocks.
+    # Postgres has no CREATE TYPE IF NOT EXISTS, so we swallow duplicate_object errors.
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE member_role AS ENUM ('admin', 'member');
+        EXCEPTION WHEN duplicate_object THEN null; END $$;
+    """)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE jewel_type AS ENUM ('amethyst', 'sapphire', 'emerald', 'topaz', 'ruby');
+        EXCEPTION WHEN duplicate_object THEN null; END $$;
+    """)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE rarity_type AS ENUM ('common', 'uncommon', 'rare', 'epic', 'legendary');
+        EXCEPTION WHEN duplicate_object THEN null; END $$;
+    """)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE pillar_type AS ENUM ('actions', 'feedback', 'streak');
+        EXCEPTION WHEN duplicate_object THEN null; END $$;
+    """)
+    op.execute("""
+        DO $$ BEGIN
+            CREATE TYPE enroll_status AS ENUM ('pending', 'approved', 'rejected');
+        EXCEPTION WHEN duplicate_object THEN null; END $$;
+    """)
 
     # members
     op.create_table(
@@ -41,13 +56,13 @@ def upgrade() -> None:
         sa.Column("org", sa.String(), nullable=False),
         sa.Column(
             "role",
-            sa.Enum("admin", "member", name="member_role", create_type=False),
+            postgresql.ENUM("admin", "member", name="member_role", create_type=False),
             nullable=False,
             server_default="member",
         ),
         sa.Column(
             "jewel",
-            sa.Enum("amethyst", "sapphire", "emerald", "topaz", "ruby", name="jewel_type", create_type=False),
+            postgresql.ENUM("amethyst", "sapphire", "emerald", "topaz", "ruby", name="jewel_type", create_type=False),
             nullable=False,
             server_default="amethyst",
         ),
@@ -68,12 +83,12 @@ def upgrade() -> None:
         sa.Column("icon", sa.String(), nullable=False),
         sa.Column(
             "color",
-            sa.Enum("amethyst", "sapphire", "emerald", "topaz", "ruby", name="jewel_type", create_type=False),
+            postgresql.ENUM("amethyst", "sapphire", "emerald", "topaz", "ruby", name="jewel_type", create_type=False),
             nullable=False,
         ),
         sa.Column(
             "rarity",
-            sa.Enum("common", "uncommon", "rare", "epic", "legendary", name="rarity_type", create_type=False),
+            postgresql.ENUM("common", "uncommon", "rare", "epic", "legendary", name="rarity_type", create_type=False),
             nullable=False,
         ),
         sa.Column("category", sa.String(), nullable=False),
@@ -101,7 +116,7 @@ def upgrade() -> None:
         sa.Column("total", sa.Integer(), nullable=False, server_default="1"),
         sa.Column(
             "pillar",
-            sa.Enum("actions", "feedback", "streak", name="pillar_type", create_type=False),
+            postgresql.ENUM("actions", "feedback", "streak", name="pillar_type", create_type=False),
             nullable=False,
         ),
         sa.Column("deadline", sa.String(), nullable=False),
@@ -130,7 +145,7 @@ def upgrade() -> None:
         sa.Column("why", sa.String(), nullable=False),
         sa.Column(
             "status",
-            sa.Enum("pending", "approved", "rejected", name="enroll_status", create_type=False),
+            postgresql.ENUM("pending", "approved", "rejected", name="enroll_status", create_type=False),
             nullable=False,
             server_default="pending",
         ),
@@ -145,10 +160,8 @@ def downgrade() -> None:
     op.drop_table("member_badges")
     op.drop_table("badges")
     op.drop_table("members")
-
-    bind = op.get_bind()
-    sa.Enum(name="enroll_status").drop(bind, checkfirst=True)
-    sa.Enum(name="pillar_type").drop(bind, checkfirst=True)
-    sa.Enum(name="rarity_type").drop(bind, checkfirst=True)
-    sa.Enum(name="jewel_type").drop(bind, checkfirst=True)
-    sa.Enum(name="member_role").drop(bind, checkfirst=True)
+    op.execute("DROP TYPE IF EXISTS enroll_status")
+    op.execute("DROP TYPE IF EXISTS pillar_type")
+    op.execute("DROP TYPE IF EXISTS rarity_type")
+    op.execute("DROP TYPE IF EXISTS jewel_type")
+    op.execute("DROP TYPE IF EXISTS member_role")

@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, func
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -38,12 +39,6 @@ class PillarType(str, enum.Enum):
     streak = "streak"
 
 
-class EnrollStatus(str, enum.Enum):
-    pending = "pending"
-    approved = "approved"
-    rejected = "rejected"
-
-
 # Reusable Enum SQL types — JewelType is used by two tables; the first usage
 # creates the Postgres type, the second references it without re-creating.
 _member_role_enum = Enum(MemberRole, name="member_role")
@@ -51,7 +46,10 @@ _jewel_enum_create = Enum(JewelType, name="jewel_type")
 _jewel_enum_reuse = Enum(JewelType, name="jewel_type", create_type=False)
 _rarity_enum = Enum(RarityType, name="rarity_type")
 _pillar_enum = Enum(PillarType, name="pillar_type")
-_enroll_status_enum = Enum(EnrollStatus, name="enroll_status")
+
+
+# Member status — stored as plain TEXT (not a Postgres ENUM) for easier evolution.
+MEMBER_STATUSES = ("pending", "active", "rejected")
 
 
 class Member(Base):
@@ -71,6 +69,16 @@ class Member(Base):
     joined_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+    # Auth + signup fields (added in 0002_auth migration)
+    auth_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        PGUUID(as_uuid=True), nullable=True, unique=True
+    )
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+    first_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    last_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    job_title: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    why: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
     badges: Mapped[list["Badge"]] = relationship(
         secondary="member_badges", lazy="selectin", viewonly=True
@@ -129,18 +137,3 @@ class MemberMission(Base):
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
-class Enrollment(Base):
-    __tablename__ = "enrollments"
-
-    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    name: Mapped[str] = mapped_column(String, nullable=False)
-    email: Mapped[str] = mapped_column(String, nullable=False)
-    org: Mapped[str] = mapped_column(String, nullable=False)
-    role: Mapped[str] = mapped_column(String, nullable=False)
-    why: Mapped[str] = mapped_column(String, nullable=False)
-    status: Mapped[EnrollStatus] = mapped_column(
-        _enroll_status_enum, nullable=False, default=EnrollStatus.pending
-    )
-    applied_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )

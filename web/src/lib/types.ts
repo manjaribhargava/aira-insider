@@ -2,7 +2,8 @@ export type JewelType = 'amethyst' | 'sapphire' | 'emerald' | 'topaz' | 'ruby'
 export type MemberRole = 'admin' | 'member'
 export type RarityType = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type PillarType = 'actions' | 'feedback' | 'streak'
-export type EnrollStatus = 'pending' | 'approved' | 'rejected'
+
+export type MemberStatus = 'pending' | 'active' | 'rejected'
 
 export interface Member {
   id: string
@@ -20,6 +21,19 @@ export interface Member {
   streak: number
   joined: string
   unlockedBadges: string[]
+  status: MemberStatus
+  authUserId: string | null
+  firstName: string | null
+  lastName: string | null
+  jobTitle: string | null
+  why: string | null
+}
+
+export interface MemberCreate {
+  firstName: string
+  lastName: string
+  jobTitle: string
+  why: string
 }
 
 export interface Badge {
@@ -43,25 +57,6 @@ export interface Mission {
   pillar: PillarType
   deadline: string
   active: boolean
-}
-
-export interface Enrollment {
-  id: string
-  name: string
-  email: string
-  org: string
-  role: string
-  why: string
-  status: EnrollStatus
-  appliedAt: string
-}
-
-export interface EnrollmentCreate {
-  name: string
-  email: string
-  org: string
-  role: string
-  why: string
 }
 
 export interface Notification {

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import badges, enrollments, members, missions
+from .routers import badges, members, missions
 
 
 app = FastAPI(
@@ -27,4 +27,3 @@ async def health():
 app.include_router(members.router)
 app.include_router(badges.router)
 app.include_router(missions.router)
-app.include_router(enrollments.router)

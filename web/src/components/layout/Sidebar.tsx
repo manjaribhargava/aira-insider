@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { NavLink, Link, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Trophy, Award, Target, ShieldCheck, UserPlus, Zap } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, Trophy, Award, Target, ShieldCheck, Zap, LogOut } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { JEWEL_HEX, JEWEL_GLOW, getLevelInfo } from '../../data/mockData'
 import UserModal from '../ui/UserModal'
@@ -13,9 +13,10 @@ const NAV_ITEMS = [
 ]
 
 export default function Sidebar() {
-  const { currentUser, users } = useApp()
+  const { currentUser, users, signOut } = useApp()
   const navigate = useNavigate()
   const [profileOpen, setProfileOpen] = useState(false)
+  if (!currentUser) return null
   const liveUser = users.find(u => u.id === currentUser.id) || currentUser
   const total = liveUser.xp.actions + liveUser.xp.feedback + liveUser.xp.streak
   const levelInfo = getLevelInfo(total)
@@ -117,25 +118,6 @@ export default function Sidebar() {
           </>
         )}
 
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '12px 14px 6px' }}>
-          Program
-        </div>
-        <Link
-          to="/enroll"
-          style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            padding: '11px 14px', borderRadius: 10,
-            textDecoration: 'none', fontFamily: 'Inter, sans-serif',
-            fontWeight: 600, fontSize: 15, color: 'var(--text-secondary)',
-            transition: 'color 0.15s',
-            borderLeft: '2px solid transparent',
-          }}
-          onMouseEnter={e => e.currentTarget.style.color = 'var(--text-primary)'}
-          onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
-        >
-          <UserPlus size={17} color="var(--text-muted)" strokeWidth={2} />
-          Enroll Member
-        </Link>
       </nav>
 
       {/* Streak */}
@@ -202,6 +184,26 @@ export default function Sidebar() {
           }} />
         </div>
       </div>
+      {/* Sign out */}
+      <button
+        onClick={signOut}
+        style={{
+          margin: '10px 10px 0',
+          padding: '10px 14px',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+          background: 'transparent',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: 10,
+          color: 'var(--text-muted)',
+          fontFamily: 'Inter, sans-serif', fontSize: 13, fontWeight: 600,
+          cursor: 'pointer', transition: 'all 0.15s',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.background = 'rgba(196,80,112,0.1)'; e.currentTarget.style.borderColor = 'rgba(196,80,112,0.3)'; e.currentTarget.style.color = 'var(--ruby)' }}
+        onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'var(--text-muted)' }}
+      >
+        <LogOut size={14} /> Sign Out
+      </button>
+
       {profileOpen && (
         <UserModal user={liveUser} rank={rank} onClose={() => setProfileOpen(false)} />
       )}

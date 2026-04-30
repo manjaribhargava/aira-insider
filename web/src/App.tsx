@@ -1,6 +1,7 @@
+import type { ReactElement } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { AppProvider, useApp } from './context/AppContext'
+import { AppProvider, useApp, type AuthStatus } from './context/AppContext'
 import { queryClient } from './lib/queryClient'
 import Layout from './components/layout/Layout'
 import Dashboard from './pages/Dashboard'
@@ -8,7 +9,9 @@ import Leaderboard from './pages/Leaderboard'
 import Badges from './pages/Badges'
 import Missions from './pages/Missions'
 import AdminPanel from './pages/AdminPanel'
-import Enrollment from './pages/Enrollment'
+import Login from './pages/Login'
+import CompleteProfile from './pages/CompleteProfile'
+import Waitlist from './pages/Waitlist'
 
 function LoadingScreen() {
   return (
@@ -33,57 +36,78 @@ function LoadingScreen() {
   )
 }
 
-function ErrorScreen({ message }: { message: string | null }) {
-  return (
-    <div style={{
-      display: 'flex', height: '100vh',
-      alignItems: 'center', justifyContent: 'center',
-      background: '#000', flexDirection: 'column', gap: 16, padding: 40,
-      textAlign: 'center',
-    }}>
-      <div style={{ fontSize: 36 }}>⚠️</div>
-      <div style={{
-        fontFamily: 'Orbitron, monospace', fontSize: 16,
-        color: 'var(--ruby)', letterSpacing: '0.06em',
-      }}>
-        Connection Error
-      </div>
-      <div style={{ color: 'var(--text-muted)', fontSize: 14, maxWidth: 460, lineHeight: 1.6 }}>
-        {message || 'Could not reach the API. Make sure the backend is running and VITE_API_URL is set.'}
-      </div>
-    </div>
-  )
+// Redirect destination for a given auth status
+function defaultRouteFor(status: AuthStatus): string {
+  switch (status) {
+    case 'anon':           return '/login'
+    case 'needs-profile':  return '/complete-profile'
+    case 'pending':        return '/waitlist'
+    case 'rejected':       return '/waitlist'
+    case 'active':         return '/dashboard'
+    case 'admin':          return '/dashboard'
+    default:               return '/'
+  }
+}
+
+function RequireStatus({ allowed, children }: { allowed: AuthStatus[]; children: ReactElement }) {
+  const { authStatus } = useApp()
+  if (authStatus === 'loading') return <LoadingScreen />
+  if (!allowed.includes(authStatus)) return <Navigate to={defaultRouteFor(authStatus)} replace />
+  return children
 }
 
 function AppRoutes() {
-  const { loadingState, loadError } = useApp()
-
-  if (loadingState === 'loading') return <LoadingScreen />
-  if (loadingState === 'error') return <ErrorScreen message={loadError} />
-
   return (
     <Routes>
-      <Route path="/" element={<Layout />}>
+      {/* Public (anon only) */}
+      <Route path="/login" element={
+        <RequireStatus allowed={['anon']}><Login /></RequireStatus>
+      } />
+
+      {/* Signed in but needs to fill profile form */}
+      <Route path="/complete-profile" element={
+        <RequireStatus allowed={['needs-profile']}><CompleteProfile /></RequireStatus>
+      } />
+
+      {/* Signed in + member row exists but not yet approved (or rejected) */}
+      <Route path="/waitlist" element={
+        <RequireStatus allowed={['pending', 'rejected']}><Waitlist /></RequireStatus>
+      } />
+
+      {/* Full app — active or admin */}
+      <Route path="/" element={
+        <RequireStatus allowed={['active', 'admin']}><Layout /></RequireStatus>
+      }>
         <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard"   element={<Dashboard />} />
         <Route path="leaderboard" element={<Leaderboard />} />
-        <Route path="badges" element={<Badges />} />
-        <Route path="missions" element={<Missions />} />
-        <Route path="admin" element={<AdminPanel />} />
+        <Route path="badges"      element={<Badges />} />
+        <Route path="missions"    element={<Missions />} />
+        <Route path="admin"       element={
+          <RequireStatus allowed={['admin']}><AdminPanel /></RequireStatus>
+        } />
       </Route>
-      <Route path="/enroll" element={<Enrollment />} />
+
+      {/* Fallback */}
+      <Route path="*" element={<RedirectByStatus />} />
     </Routes>
   )
+}
+
+function RedirectByStatus() {
+  const { authStatus } = useApp()
+  if (authStatus === 'loading') return <LoadingScreen />
+  return <Navigate to={defaultRouteFor(authStatus)} replace />
 }
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppProvider>
-        <BrowserRouter>
+      <BrowserRouter>
+        <AppProvider>
           <AppRoutes />
-        </BrowserRouter>
-      </AppProvider>
+        </AppProvider>
+      </BrowserRouter>
     </QueryClientProvider>
   )
 }

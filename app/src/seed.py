@@ -8,24 +8,24 @@ from datetime import datetime
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .db import AsyncSessionLocal
-from .models import Badge, Enrollment, Member, MemberBadge, MemberMission, Mission
-from .seed_data import BADGES, ENROLLMENTS, MEMBER_BADGES, MEMBER_MISSIONS, MEMBERS, MISSIONS
+from .models import Badge, Member, MemberBadge, MemberMission, Mission
+from .seed_data import BADGES, MEMBER_BADGES, MEMBER_MISSIONS, MEMBERS, MISSIONS
 
 
 def _parse_ts(s: str) -> datetime:
-    # handle trailing Z
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
 async def seed() -> None:
     async with AsyncSessionLocal() as session:
-        # Members
+        # Members — always status='active' for seed rows (decorative leaderboard filler)
         for row in MEMBERS:
             stmt = pg_insert(Member).values(
                 id=row[0], name=row[1], email=row[2], org=row[3], role=row[4],
                 jewel=row[5], avatar=row[6],
                 xp_actions=row[7], xp_feedback=row[8], xp_streak=row[9],
                 streak=row[10], joined_at=_parse_ts(row[11]),
+                status="active",
             ).on_conflict_do_nothing(index_elements=["id"])
             await session.execute(stmt)
 
@@ -60,19 +60,10 @@ async def seed() -> None:
             ).on_conflict_do_nothing(index_elements=["member_id", "mission_id"])
             await session.execute(stmt)
 
-        # Enrollments (deterministic IDs so re-seed is a no-op)
-        for row in ENROLLMENTS:
-            stmt = pg_insert(Enrollment).values(
-                id=row[0], name=row[1], email=row[2], org=row[3],
-                role=row[4], why=row[5], status=row[6],
-                applied_at=_parse_ts(row[7]),
-            ).on_conflict_do_nothing(index_elements=["id"])
-            await session.execute(stmt)
-
         await session.commit()
     print(f"[seed] done — {len(MEMBERS)} members, {len(BADGES)} badges, "
           f"{len(MEMBER_BADGES)} member_badges, {len(MISSIONS)} missions, "
-          f"{len(MEMBER_MISSIONS)} member_missions, {len(ENROLLMENTS)} enrollments.")
+          f"{len(MEMBER_MISSIONS)} member_missions.")
 
 
 if __name__ == "__main__":
